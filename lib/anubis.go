@@ -213,9 +213,7 @@ func (s *Server) issueChallenge(ctx context.Context, r *http.Request, lg *slog.L
 		PolicyRuleHash: rule.Hash(),
 		Extensions:     slices.Clone(rule.Challenge.Extensions),
 		Metadata: map[string]string{
-			"User-Agent": r.Header.Get("User-Agent"),
-			"X-Real-IP":  r.Header.Get("X-Real-IP"),
-			"Referer":    r.Header.Get("Referer"),
+			"Referer": r.Header.Get("Referer"),
 		},
 	}
 
