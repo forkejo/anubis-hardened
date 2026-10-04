@@ -413,7 +413,7 @@ func (s *Server) maybeReverseProxy(w http.ResponseWriter, r *http.Request, httpS
 		return
 	}
 
-	if s.opts.JWTRestrictionHeader != "" && claims["restriction"] != internal.SHA256sum(r.Header.Get(s.opts.JWTRestrictionHeader)) {
+	if s.opts.JWTRestrictionHeader != "" && !s.jwtRestrictionMatches(claims["restriction"], r.Header.Get(s.opts.JWTRestrictionHeader)) {
 		lg.DebugContext(r.Context(), "JWT restriction header is invalid")
 		s.ClearCookie(w, CookieOpts{Path: cookiePath, Host: r.Host})
 		s.RenderIndex(w, r, cr, rule, httpStatusOnly)
@@ -762,7 +762,7 @@ func (s *Server) PassChallenge(w http.ResponseWriter, r *http.Request) {
 			s.respondWithError(w, r, "failed to sign JWT", makeCode(err))
 			return
 		} else {
-			claims["restriction"] = internal.SHA256sum(r.Header.Get(s.opts.JWTRestrictionHeader))
+			claims["restriction"] = s.jwtRestriction(r.Header.Get(s.opts.JWTRestrictionHeader))
 		}
 	}
 	if s.opts.DifficultyInJWT {
