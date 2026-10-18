@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"cel.dev/cel-go/common/types"
 	"github.com/golang-jwt/jwt/v5"
@@ -180,6 +181,15 @@ func (s *Server) shouldRetryMissingTestCookie(r *http.Request) bool {
 	return s.store.Set(r.Context(), key, []byte("1"), 30*time.Minute) == nil
 }
 
+// A challenge keeps the Referer for 30 minutes at up to 6 JSON bytes a character, so a long one is not kept, as in Caddy
+func storedReferer(r *http.Request) string {
+	referer := r.Header.Get("Referer")
+	if utf8.RuneCountInString(referer) >= 1000 {
+		return ""
+	}
+	return referer
+}
+
 func (s *Server) issueChallenge(ctx context.Context, r *http.Request, lg *slog.Logger, cr policy.CheckResult, rule *policy.Bot) (*challenge.Challenge, error) {
 	if cr.Rule != config.RuleChallenge {
 		slog.ErrorContext(ctx, "this should be impossible, asked to issue a challenge but the rule is not a challenge rule", "cr", cr, "rule", rule)
@@ -213,7 +223,7 @@ func (s *Server) issueChallenge(ctx context.Context, r *http.Request, lg *slog.L
 		PolicyRuleHash: rule.Hash(),
 		Extensions:     slices.Clone(rule.Challenge.Extensions),
 		Metadata: map[string]string{
-			"Referer": r.Header.Get("Referer"),
+			"Referer": storedReferer(r),
 		},
 	}
 

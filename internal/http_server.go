@@ -11,5 +11,6 @@ func NewHTTPServer(handler http.Handler) http.Server {
 		ErrorLog:          GetFilteredHTTPLogger(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
 	}
 }
