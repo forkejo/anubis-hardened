@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"math/bits"
 	"net/http"
 	"strconv"
 	"strings"
@@ -84,7 +85,11 @@ func (i *Impl) Validate(r *http.Request, lg *slog.Logger, in *chall.ValidateInpu
 	}
 
 	// compare the leading zeroes
-	if !strings.HasPrefix(response, strings.Repeat("0", rule.Challenge.Difficulty)) {
+	if want := rule.Challenge.Bits; want > 0 {
+		if got := leadingZeroBits(sum); got < want {
+			return chall.NewError("validate", "invalid response", fmt.Errorf("%w: wanted %d leading zero bits but got %d in %s", chall.ErrFailed, want, got, response))
+		}
+	} else if !strings.HasPrefix(response, strings.Repeat("0", rule.Challenge.Difficulty)) {
 		return chall.NewError("validate", "invalid response", fmt.Errorf("%w: wanted %d leading zeros but got %s", chall.ErrFailed, rule.Challenge.Difficulty, response))
 	}
 
@@ -92,4 +97,15 @@ func (i *Impl) Validate(r *http.Request, lg *slog.Logger, in *chall.ValidateInpu
 	chall.TimeTaken.WithLabelValues(i.Algorithm).Observe(elapsedTime)
 
 	return nil
+}
+
+func leadingZeroBits(sum []byte) int {
+	n := 0
+	for _, b := range sum {
+		if b != 0 {
+			return n + bits.LeadingZeros8(b)
+		}
+		n += 8
+	}
+	return n
 }

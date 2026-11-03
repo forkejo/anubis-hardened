@@ -18,7 +18,7 @@ export default async function process(
 
   return runWorkers({
     webWorkerURL: `${options.basePrefix}/.within.website/x/cmd/anubis/static/js/worker/sha256.mjs?cacheBuster=${options.version}`,
-    message: { data, difficulty },
+    message: { data, difficulty, bits: options.bits || difficulty * 4 },
     threads,
     signal,
     progressCallback,

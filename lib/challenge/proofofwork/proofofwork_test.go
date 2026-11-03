@@ -1,10 +1,13 @@
 package proofofwork
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/TecharoHQ/anubis/lib/challenge"
@@ -244,5 +247,60 @@ func TestBasic(t *testing.T) {
 				t.Errorf("got wrong error from Validate, got %v but wanted %v", err, cs.err)
 			}
 		})
+	}
+}
+
+func TestLeadingZeroBits(t *testing.T) {
+	for _, tc := range []struct {
+		sum  []byte
+		want int
+	}{
+		{[]byte{0x80, 0x00}, 0},
+		{[]byte{0x01, 0xff}, 7},
+		{[]byte{0x00, 0x0f}, 12},
+		{[]byte{0x00, 0x00, 0x20}, 18},
+		{make([]byte, sha256.Size), 256},
+	} {
+		if got := leadingZeroBits(tc.sum); got != tc.want {
+			t.Errorf("leadingZeroBits(%x) = %d, want %d", tc.sum, got, tc.want)
+		}
+	}
+}
+
+func TestValidateBits(t *testing.T) {
+	const challengeStr = "hunter"
+	i := &Impl{Algorithm: "fast"}
+	lg := slog.With()
+
+	for _, want := range []int{1, 5, 9, 13} {
+		nonce, sum := solveBits(challengeStr, want)
+		got := leadingZeroBits(sum)
+		req := mkRequest(t, map[string]string{
+			"nonce":       strconv.Itoa(nonce),
+			"elapsedTime": "69",
+			"response":    hex.EncodeToString(sum),
+		})
+		input := func(bits int) *challenge.ValidateInput {
+			return &challenge.ValidateInput{
+				Rule:      &policy.Bot{Challenge: &config.ChallengeRules{Algorithm: "fast", Difficulty: 64, Bits: bits}},
+				Challenge: &challenge.Challenge{RandomData: challengeStr},
+			}
+		}
+
+		if err := i.Validate(req, lg, input(got)); err != nil {
+			t.Errorf("%d zero bits with bits %d: %v", got, got, err)
+		}
+		if err := i.Validate(req, lg, input(got+1)); !errors.Is(err, challenge.ErrFailed) {
+			t.Errorf("%d zero bits with bits %d: got %v, want ErrFailed", got, got+1, err)
+		}
+	}
+}
+
+func solveBits(data string, bits int) (int, []byte) {
+	for nonce := 0; ; nonce++ {
+		sum := sha256.Sum256([]byte(data + strconv.Itoa(nonce)))
+		if leadingZeroBits(sum[:]) >= bits {
+			return nonce, sum[:]
+		}
 	}
 }

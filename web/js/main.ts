@@ -161,7 +161,8 @@ interface OhNoesParams {
     return;
   }
 
-  status.innerHTML = `${t("calculating_difficulty")} ${rules.difficulty}, `;
+  const bits: number = rules.bits || rules.difficulty * 4;
+  status.innerHTML = `${t("calculating_difficulty")} ${bits / 4}, `;
   progress.style.display = "inline-block";
 
   // the whole text, including "Speed:", as a single node, because some browsers
@@ -172,12 +173,12 @@ interface OhNoesParams {
 
   let lastSpeedUpdate = 0;
   let showingApology = false;
-  const likelihood = Math.pow(16, -rules.difficulty);
+  const likelihood = Math.pow(2, -bits);
 
   try {
     const t0 = Date.now();
     const { hash, nonce } = await process(
-      { basePrefix, version: anubisVersion, algorithm: rules.algorithm },
+      { basePrefix, version: anubisVersion, algorithm: rules.algorithm, bits },
       challenge.randomData,
       rules.difficulty,
       null,

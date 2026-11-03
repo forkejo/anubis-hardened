@@ -210,8 +210,10 @@ func validateRemoteAddressesURL(raw string) error {
 }
 
 type ChallengeRules struct {
-	Algorithm  string   `json:"algorithm,omitempty" yaml:"algorithm,omitempty"`
-	Difficulty int      `json:"difficulty,omitempty" yaml:"difficulty,omitempty"`
+	Algorithm  string `json:"algorithm,omitempty" yaml:"algorithm,omitempty"`
+	Difficulty int    `json:"difficulty,omitempty" yaml:"difficulty,omitempty"`
+	// Leading zero bits for the fast and slow proof of work; when set, it replaces Difficulty's hex digits
+	Bits       int      `json:"bits,omitempty" yaml:"bits,omitempty"`
 	ReportAs   int      `json:"report_as,omitempty" yaml:"report_as,omitempty"`
 	Extensions []string `json:"extensions,omitempty" yaml:"extensions,omitempty"`
 }
@@ -219,6 +221,8 @@ type ChallengeRules struct {
 var (
 	ErrChallengeDifficultyTooLow  = errors.New("config.ChallengeRules: difficulty is too low (must be >= 0)")
 	ErrChallengeDifficultyTooHigh = errors.New("config.ChallengeRules: difficulty is too high (must be <= 64)")
+	ErrChallengeBitsTooLow        = errors.New("config.ChallengeRules: bits is too low (must be >= 0)")
+	ErrChallengeBitsTooHigh       = errors.New("config.ChallengeRules: bits is too high (must be <= 256)")
 	ErrChallengeMustHaveAlgorithm = errors.New("config.ChallengeRules: must have algorithm name set")
 	ErrChallengeExtensionUnknown  = errors.New("config.ChallengeRules: unknown challenge extension")
 	ErrChallengeExtensionEmpty    = errors.New("config.ChallengeRules: extension name must not be empty")
@@ -238,6 +242,14 @@ func (cr ChallengeRules) Valid() error {
 
 	if cr.Difficulty > 64 {
 		errs = append(errs, fmt.Errorf("%w, got: %d", ErrChallengeDifficultyTooHigh, cr.Difficulty))
+	}
+
+	if cr.Bits < 0 {
+		errs = append(errs, fmt.Errorf("%w, got: %d", ErrChallengeBitsTooLow, cr.Bits))
+	}
+
+	if cr.Bits > 256 {
+		errs = append(errs, fmt.Errorf("%w, got: %d", ErrChallengeBitsTooHigh, cr.Bits))
 	}
 
 	if len(cr.Extensions) != 0 {

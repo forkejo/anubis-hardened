@@ -127,6 +127,32 @@ func TestBotValid(t *testing.T) {
 			err: ErrChallengeDifficultyTooHigh,
 		},
 		{
+			name: "challenge bits too low",
+			bot: BotConfig{
+				Name:      "mozilla-ua",
+				Action:    RuleChallenge,
+				PathRegex: p("Mozilla"),
+				Challenge: &ChallengeRules{
+					Bits:      -1,
+					Algorithm: "fast",
+				},
+			},
+			err: ErrChallengeBitsTooLow,
+		},
+		{
+			name: "challenge bits too high",
+			bot: BotConfig{
+				Name:      "mozilla-ua",
+				Action:    RuleChallenge,
+				PathRegex: p("Mozilla"),
+				Challenge: &ChallengeRules{
+					Bits:      257,
+					Algorithm: "fast",
+				},
+			},
+			err: ErrChallengeBitsTooHigh,
+		},
+		{
 			name: "invalid cidr range",
 			bot: BotConfig{
 				Name:       "mozilla-ua",

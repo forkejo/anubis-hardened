@@ -11,6 +11,8 @@ export interface ProcessOptions {
   basePrefix: string;
   version: string;
   algorithm: string;
+  // Leading zero bits the sha256 workers look for; the WASM workers keep difficulty
+  bits?: number;
 }
 
 export interface ProcessResult {
@@ -25,6 +27,7 @@ export interface ProcessResult {
 export interface WorkerArgs {
   data: string;
   difficulty: number;
+  bits: number;
   nonce: number;
   threads: number;
 }

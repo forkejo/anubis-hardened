@@ -31,13 +31,13 @@ const toHexString = (arr: Uint8Array): string =>
 addEventListener(
   "message",
   async ({ data: eventData }: { data: WorkerArgs }) => {
-    const { data, difficulty, threads } = eventData;
+    const { data, difficulty, bits, threads } = eventData;
     let nonce = eventData.nonce;
     const isMainThread = nonce === 0;
     let iterations = 0;
 
-    const requiredZeroBytes = Math.floor(difficulty / 2);
-    const isDifficultyOdd = difficulty % 2 !== 0;
+    const requiredZeroBytes = Math.floor(bits / 8);
+    const partialByteMask = (0xff << (8 - (bits % 8))) & 0xff;
 
     for (;;) {
       const hashBuffer = await calculateSHA256(data + nonce);
@@ -51,10 +51,8 @@ addEventListener(
         }
       }
 
-      if (isValid && isDifficultyOdd) {
-        if (hashArray[requiredZeroBytes] >> 4 !== 0) {
-          isValid = false;
-        }
+      if (isValid && (hashArray[requiredZeroBytes] & partialByteMask) !== 0) {
+        isValid = false;
       }
 
       if (isValid) {
