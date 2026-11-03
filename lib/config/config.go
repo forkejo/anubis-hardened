@@ -229,6 +229,18 @@ var (
 	ErrChallengeExtensionRepeated = errors.New("config.ChallengeRules: extension name was repeated")
 )
 
+// ZeroBits is how many leading zero bits the fast and slow proof of work asks for
+func (cr ChallengeRules) ZeroBits() int {
+	if cr.Bits > 0 {
+		return cr.Bits
+	}
+	return cr.Difficulty * 4
+}
+
+func (cr ChallengeRules) ProofOfWork() bool {
+	return cr.Algorithm == "fast" || cr.Algorithm == "slow"
+}
+
 func (cr ChallengeRules) Valid() error {
 	var errs []error
 

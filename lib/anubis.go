@@ -416,7 +416,7 @@ func (s *Server) maybeReverseProxy(w http.ResponseWriter, r *http.Request, httpS
 		return
 	}
 
-	if policyRule != rule.Hash() {
+	if policyRule != rule.Hash() && !s.passIsStronger(claims, policyRule, rule) {
 		lg.DebugContext(r.Context(), "user originally passed with a different rule, issuing new challenge", "old", policyRule, "new", rule.Name)
 		s.ClearCookie(w, CookieOpts{Path: cookiePath, Host: r.Host})
 		s.RenderIndex(w, r, cr, rule, httpStatusOnly)
@@ -434,6 +434,25 @@ func (s *Server) maybeReverseProxy(w http.ResponseWriter, r *http.Request, httpS
 
 	setDownstreamRiskHeaders(r.Header, cr, "PASS")
 	s.ServeHTTPNext(w, r)
+}
+
+// passIsStronger lets a pass from another proof-of-work rule of this policy stand in for the current one when it
+// solved at least as many zero bits, so a visitor who passed a harder rule is not asked again for an easier one
+func (s *Server) passIsStronger(claims jwt.MapClaims, policyRule string, rule *policy.Bot) bool {
+	if rule == nil || rule.Challenge == nil || !rule.Challenge.ProofOfWork() {
+		return false
+	}
+	solved, ok := claims["zeroBits"].(float64)
+	if !ok || solved < float64(rule.Challenge.ZeroBits()) {
+		return false
+	}
+	for i := range s.policy.Bots {
+		b := &s.policy.Bots[i]
+		if b.Hash() == policyRule {
+			return b.Action == config.RuleChallenge && b.Challenge != nil && b.Challenge.ProofOfWork()
+		}
+	}
+	return false
 }
 
 // restoreOriginalReferer looks for the one-shot cookie set by PassChallenge and, if
@@ -764,6 +783,9 @@ func (s *Server) PassChallenge(w http.ResponseWriter, r *http.Request) {
 		"method":     rule.Challenge.Algorithm,
 		"policyRule": rule.Hash(),
 		"action":     string(cr.Rule),
+	}
+	if rule.Challenge.ProofOfWork() {
+		claims["zeroBits"] = rule.Challenge.ZeroBits()
 	}
 	if s.opts.JWTRestrictionHeader != "" {
 		if r.Header.Get(s.opts.JWTRestrictionHeader) == "" {
