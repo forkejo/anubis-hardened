@@ -1,7 +1,13 @@
 import { waitForExtensions } from "@lib/extensions";
+import { jitLooksOff } from "@lib/jit";
 import algorithms from "./algorithms";
 import { fetchWithBackoff } from "./lib/backoff";
 import { g, u, j } from "@lib/xeact.mjs";
+
+// web/build.sh defines this; only a preview build sets it to true.
+declare const PREVIEW_JIT_HINT: boolean;
+
+const JIT_HINT_DELAY_MS = 3000;
 
 // Tell the inline bootstrap in the challenge page that this script made it off
 // the wire and started running.
@@ -86,6 +92,30 @@ interface OhNoesParams {
   statusMsg: string;
   imageSrc: string;
 }
+
+// Some people turn the JIT off on purpose, so the hint only informs: it shows
+// while a slow solve runs and goes away when it ends.
+const hintWhileSlowWithoutJit = (solving: Promise<unknown>) => {
+  const hint = g("jit-hint");
+  if (hint === null) {
+    return;
+  }
+
+  let solved = false;
+  const timer = setTimeout(async () => {
+    const jitOff = await jitLooksOff();
+    if ((PREVIEW_JIT_HINT || jitOff) && !solved) {
+      hint.textContent = t("jit_hint");
+      hint.hidden = false;
+    }
+  }, JIT_HINT_DELAY_MS);
+  const hide = () => {
+    solved = true;
+    clearTimeout(timer);
+    hint.hidden = true;
+  };
+  solving.then(hide, hide);
+};
 
 (async () => {
   if (alreadyBooted) {
@@ -177,7 +207,7 @@ interface OhNoesParams {
 
   try {
     const t0 = Date.now();
-    const { hash, nonce } = await process(
+    const solving = process(
       { basePrefix, version: anubisVersion, algorithm: rules.algorithm, bits },
       challenge.randomData,
       rules.difficulty,
@@ -212,6 +242,8 @@ interface OhNoesParams {
         }
       },
     );
+    hintWhileSlowWithoutJit(solving);
+    const { hash, nonce } = await solving;
     const t1 = Date.now();
     console.log({ hash, nonce });
 

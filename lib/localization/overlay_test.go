@@ -3,8 +3,6 @@ package localization
 import (
 	"encoding/json"
 	"io/fs"
-	"maps"
-	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -113,12 +111,14 @@ func TestUnbrandedStrings(t *testing.T) {
 		}
 		lang := strings.TrimSuffix(name, ".json")
 		if _, err := fs.Stat(unbrandedFS, "unbranded/"+name); err != nil {
-			t.Logf("unbranded/%s is missing: %s uses the English alt texts", name, lang)
+			t.Logf("unbranded/%s is missing: %s uses the English strings", name, lang)
 			continue
 		}
 		messages := read(unbrandedFS, "unbranded/"+name)
-		if !slices.Equal(slices.Sorted(maps.Keys(messages)), slices.Sorted(maps.Keys(english))) {
-			t.Errorf("unbranded/%s: keys differ from unbranded/en.json", name)
+		for id := range messages {
+			if _, ok := english[id]; !ok {
+				t.Errorf("unbranded/%s has %s, which unbranded/en.json lacks", name, id)
+			}
 		}
 
 		var merged map[string]any
@@ -133,6 +133,13 @@ func TestUnbrandedStrings(t *testing.T) {
 			}
 			if got := sl.T(id); got != text {
 				t.Errorf("%s: %s = %q, want %q", lang, id, got, text)
+			}
+		}
+		for id, text := range english {
+			if _, ok := messages[id]; !ok {
+				if got := sl.T(id); got != text {
+					t.Errorf("%s: %s = %q, want the English %q", lang, id, got, text)
+				}
 			}
 		}
 		for id := range builtin {

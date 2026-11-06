@@ -52,6 +52,44 @@ templ base(title string, body templ.Component, impressum *config.Impressum, hone
             outline: #b16286 solid 4px;
         }
 
+        #jit-hint {
+            --jit-hint-top: 12px;
+            --jit-hint-left: 12px;
+            --jit-hint-arrow-x: 20px;
+            --jit-hint-arrow-size: 8px;
+            position: fixed;
+            top: var(--jit-hint-top);
+            left: var(--jit-hint-left);
+            z-index: 1000;
+            box-sizing: border-box;
+            max-width: 260px;
+            margin: 0;
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            background: var(--preformatted-background);
+            color: var(--text);
+            font-size: 0.8125rem;
+            line-height: 1.35;
+            text-align: left;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+        }
+
+        #jit-hint::before {
+            content: "";
+            position: absolute;
+            bottom: 100%;
+            left: calc(var(--jit-hint-arrow-x) - var(--jit-hint-arrow-size));
+            border: var(--jit-hint-arrow-size) solid transparent;
+            border-top: 0;
+            border-bottom-color: var(--preformatted-background);
+        }
+
+        @media (min-width: 768px) {
+            #jit-hint {
+                --jit-hint-left: 96px;
+            }
+        }
+
         .bar-inner {
             background-color: #b16286;
             height: 100%;

@@ -41,6 +41,12 @@ cp ../lib/localization/locales/*.json static/locales/
 
 shopt -s nullglob globstar
 
+# PREVIEW_JIT_HINT=1 makes a preview build that shows the JIT hint in every browser; never ship one
+preview_jit_hint=false
+if [[ ${PREVIEW_JIT_HINT:-} == 1 ]]; then
+	preview_jit_hint=true
+fi
+
 for file in js/*.ts js/worker/*.ts; do
 	out="static/${file}"
 	if [[ "$file" == *.ts ]]; then
@@ -49,7 +55,7 @@ for file in js/*.ts js/worker/*.ts; do
 
 	mkdir -p "$(dirname "$out")"
 
-	esbuild "$file" --bundle --minify --target=chrome66 --outfile="$out" --banner:js="$LICENSE"
+	esbuild "$file" --bundle --minify --target=chrome66 --define:PREVIEW_JIT_HINT="$preview_jit_hint" --outfile="$out" --banner:js="$LICENSE"
 	gzip -f -k -n "$out"
 	zstd -f -k --ultra -22 "$out"
 	brotli -fZk "$out"
