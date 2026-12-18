@@ -8,9 +8,16 @@ import (
 	"encoding/hex"
 )
 
-const jwtRestrictionKeyInfo = "anubis-unbranded jwt restriction v1"
+const (
+	jwtRestrictionKeyInfo = "anubis-unbranded jwt restriction v1"
+	cookieRetryKeyInfo    = "anubis-unbranded cookie retry v1"
+)
 
 func (s *Server) jwtRestriction(value string) string {
+	return s.keyedHash(jwtRestrictionKeyInfo, value)
+}
+
+func (s *Server) keyedHash(info, value string) string {
 	secret := s.hs512Secret
 	if len(secret) == 0 {
 		if len(s.ed25519Priv) != ed25519.PrivateKeySize {
@@ -19,7 +26,7 @@ func (s *Server) jwtRestriction(value string) string {
 		secret = s.ed25519Priv.Seed()
 	}
 
-	key, err := hkdf.Key(sha256.New, secret, nil, jwtRestrictionKeyInfo, sha256.Size)
+	key, err := hkdf.Key(sha256.New, secret, nil, info, sha256.Size)
 	if err != nil {
 		return ""
 	}

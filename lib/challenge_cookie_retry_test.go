@@ -175,3 +175,25 @@ func TestMissingVerificationCookieRetryIssuesFreshChallenge(t *testing.T) {
 		t.Error("retry reused the old challenge")
 	}
 }
+
+func TestCookieRetryKeyIsKeyedHash(t *testing.T) {
+	srv := spawnAnubis(t, Options{Next: http.NewServeMux(), Policy: loadPolicies(t, "testdata/zero_difficulty.yaml", 0)})
+	ts := httptest.NewServer(internal.RemoteXRealIP(true, "tcp", srv))
+	t.Cleanup(ts.Close)
+
+	c := makeChallenge(t, ts, httpClient(t))
+	if resp := passChallengeCookie(t, srv, ts, c, "Mozilla/5.0", false); resp.StatusCode != http.StatusFound {
+		t.Fatalf("missing cookie: got status %d, want %d", resp.StatusCode, http.StatusFound)
+	}
+
+	client := "127.0.0.1:Mozilla/5.0"
+	if _, err := srv.store.Get(t.Context(), "cookie-retry:"+internal.SHA256sum(client)); err == nil {
+		t.Error("the retry is stored under a plain SHA-256 of the IP address and User-Agent")
+	}
+	if _, err := srv.store.Get(t.Context(), "cookie-retry:"+srv.keyedHash(cookieRetryKeyInfo, client)); err != nil {
+		t.Errorf("the retry is not stored under the keyed hash: %v", err)
+	}
+	if srv.keyedHash(cookieRetryKeyInfo, client) == srv.jwtRestriction(client) {
+		t.Error("the retry key and the auth cookie restriction share a key")
+	}
+}

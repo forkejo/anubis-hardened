@@ -163,16 +163,21 @@ func (s *Server) getChallenge(r *http.Request) (*challenge.Challenge, error) {
 // https://github.com/TecharoHQ/anubis/issues/1916
 //
 // A retry is only granted for a live, unspent challenge and at most once per
-// client (IP address and User-Agent) per challenge lifetime, so clients that
-// never send cookies get the error after one extra challenge instead of
-// looping.
+// client (a keyed hash of its IP address and User-Agent) per challenge
+// lifetime, so clients that never send cookies get the error after one extra
+// challenge instead of looping.
 func (s *Server) shouldRetryMissingTestCookie(r *http.Request) bool {
 	chall, err := s.getChallenge(r)
 	if err != nil || chall.Spent {
 		return false
 	}
 
-	key := "cookie-retry:" + internal.SHA256sum(r.Header.Get("X-Real-IP")+":"+r.Header.Get("User-Agent"))
+	client := s.keyedHash(cookieRetryKeyInfo, r.Header.Get("X-Real-IP")+":"+r.Header.Get("User-Agent"))
+	if client == "" {
+		return false
+	}
+
+	key := "cookie-retry:" + client
 	if _, err := s.store.Get(r.Context(), key); err == nil {
 		return false
 	}
