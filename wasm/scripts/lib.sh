@@ -32,7 +32,9 @@ all_populated() {
 
 # node_runs_wasm succeeds when node is installed and can be trusted to run the
 # binaryen modules. On the riscv64 CI host (isa rv64imafdcsu) it cannot: node
-# dies with SIGILL partway through wasm-opt, every time.
+# dies with SIGILL partway through wasm-opt, every time. Under `bun run --bun`,
+# node is Bun, whose node:wasi has no getImportObject.
 node_runs_wasm() {
-	command -v node >/dev/null 2>&1 && [ "$(uname -m)" != "riscv64" ]
+	command -v node >/dev/null 2>&1 && [ "$(uname -m)" != "riscv64" ] &&
+		node -e 'process.exit(process.versions.bun ? 1 : 0)' >/dev/null 2>&1
 }
